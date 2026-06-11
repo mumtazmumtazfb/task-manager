@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Caseworker Task Manager</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --navy:   #1a2744;
+      --blue:   #2c4a8c;
+      --sky:    #e8eef8;
+      --white:  #ffffff;
+      --ink:    #1a2744;
+      --muted:  #6b7a99;
+      --border: #d0d9ec;
+      --red:    #c0392b;
+      --green:  #1e7e5c;
+      --amber:  #b07d1a;
+
+      --status-todo:     #e8eef8;
+      --status-todo-fg:  #2c4a8c;
+      --status-inprog:   #fff4d6;
+      --status-inprog-fg:#8a5e00;
+      --status-done:     #d4f0e6;
+      --status-done-fg:  #1e7e5c;
+
+      --radius: 8px;
+      --shadow: 0 2px 12px rgba(26,39,68,0.10);
+    }
+
+    body {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: #f0f3f9;
+      color: var(--ink);
+      min-height: 100vh;
+    }
+
+    /* ── Header ─────────────────────────────────────────────────── */
+    header {
+      background: var(--navy);
+      color: var(--white);
+      padding: 0 24px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header .crown { font-size: 22px; }
+    header h1 { font-size: 15px; font-weight: 600; letter-spacing: 0.02em; }
+    header span { font-size: 14px; color: #a8b8d8; margin-left: 4px; }
+
+    /* ── Layout ─────────────────────────────────────────────────── */
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 28px 20px;
+    }
+
+    .page-title {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 24px;
+    }
+
+    /* ── Filters & Add ──────────────────────────────────────────── */
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .filter-btn {
+      padding: 7px 16px;
+      border-radius: 20px;
+      border: 1.5px solid var(--border);
+      background: var(--white);
+      color: var(--muted);
+      font-size: 13px;
+      cursor: pointer;
+      font-weight: 500;
+      transition: all 0.15s;
+    }
+    .filter-btn.active {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: var(--white);
+    }
+    .filter-btn:hover:not(.active) {
+      border-color: var(--blue);
+      color: var(--blue);
+    }
+    .spacer { flex: 1; }
+    .btn-add {
+      padding: 9px 20px;
+      background: var(--blue);
+      color: var(--white);
+      border: none;
+      border-radius: var(--radius);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s;
+    }
+    .btn-add:hover { background: var(--navy); }
+
+    /* ── Task grid ──────────────────────────────────────────────── */
+    #task-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 16px;
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--muted);
+    }
+    .empty-state .icon { font-size: 40px; margin-bottom: 12px; }
+    .empty-state p { font-size: 15px; }
+
+    /* ── Task card ──────────────────────────────────────────────── */
+    .task-card {
+      background: var(--white);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      border-top: 3px solid transparent;
+      transition: box-shadow 0.15s;
+    }
+    .task-card:hover { box-shadow: 0 4px 20px rgba(26,39,68,0.14); }
+    .task-card[data-status="to-do"]       { border-color: var(--status-todo-fg); }
+    .task-card[data-status="in-progress"] { border-color: var(--amber); }
+    .task-card[data-status="done"]        { border-color: var(--green); }
+
+    .card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .card-title { font-weight: 600; font-size: 15px; line-height: 1.3; flex: 1; }
+    .card-desc  { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+    .status-badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+    }
+    .status-badge.to-do       { background: var(--status-todo);   color: var(--status-todo-fg); }
+    .status-badge.in-progress { background: var(--status-inprog); color: var(--status-inprog-fg); }
+    .status-badge.done        { background: var(--status-done);   color: var(--status-done-fg); }
+
+    .card-due { font-size: 12px; color: var(--muted); }
+    .card-due.overdue { color: var(--red); font-weight: 600; }
+
+    .card-actions { display: flex; gap: 8px; margin-top: 4px; align-items: center; }
+
+    .status-select {
+      flex: 1;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1.5px solid var(--border);
+      font-size: 13px;
+      color: var(--ink);
+      background: var(--white);
+      cursor: pointer;
+    }
+    .status-select:focus { outline: 2px solid var(--blue); }
+
+    .btn-icon {
+      width: 32px; height: 32px;
+      border-radius: 6px;
+      border: 1.5px solid var(--border);
+      background: var(--white);
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px;
+      transition: all 0.15s;
+      flex-shrink: 0;
+    }
+    .btn-icon:hover { background: #fee; border-color: #f8d7d7; }
+    .btn-icon:focus { outline: 2px solid var(--blue); }
+
+    /* ── Modal ──────────────────────────────────────────────────── */
+    .modal-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(10, 20, 50, 0.45);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: var(--white);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 480px;
+      padding: 28px;
+      box-shadow: 0 20px 60px rgba(10,20,50,0.25);
+      animation: slideUp 0.2s ease;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(16px); opacity: 0; }
+      to   { transform: translateY(0);    opacity: 1; }
+    }
+
+    .modal h2 { font-size: 18px; font-weight: 700; margin-bottom: 20px; color: var(--navy); }
+
+    .form-group { margin-bottom: 16px; }
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 5px;
+      color: var(--ink);
+    }
+    .form-group label .optional { color: var(--muted); font-weight: 400; }
+    .form-group input,
+    .form-group textarea,
+    .form-group select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 14px;
+      font-family: inherit;
+      color: var(--ink);
+      transition: border-color 0.15s;
+    }
+    .form-group input:focus,
+    .form-group textarea:focus,
+    .form-group select:focus {
+      outline: none;
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(44,74,140,0.12);
+    }
+    .form-group textarea { resize: vertical; min-height: 80px; }
+    .field-error { color: var(--red); font-size: 12px; margin-top: 4px; }
+
+    .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+    .btn-cancel {
+      padding: 9px 20px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--white);
+      color: var(--muted);
+      font-size: 14px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .btn-cancel:hover { background: var(--sky); }
+    .btn-save {
+      padding: 9px 20px;
+      background: var(--blue);
+      color: var(--white);
+      border: none;
+      border-radius: var(--radius);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-save:hover { background: var(--navy); }
+
+    /* ── Toast ──────────────────────────────────────────────────── */
+    #toast {
+      position: fixed;
+      bottom: 24px; right: 24px;
+      background: var(--navy);
+      color: var(--white);
+      padding: 12px 20px;
+      border-radius: var(--radius);
+      font-size: 14px;
+      font-weight: 500;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: all 0.25s;
+      z-index: 200;
+      pointer-events: none;
+      max-width: 320px;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+    #toast.error { background: var(--red); }
+  </style>
+</head>
+<body>
+
+<header>
+  <span class="crown">👑</span>
+  <h1>HMCTS</h1>
+  <span>— Task Manager</span>
+</header>
+
+<main>
+  <div class="page-title">My Tasks</div>
+
+  <div class="toolbar">
+    <button class="filter-btn active" data-filter="all">All</button>
+    <button class="filter-btn" data-filter="to-do">To do</button>
+    <button class="filter-btn" data-filter="in-progress">In progress</button>
+    <button class="filter-btn" data-filter="done">Done</button>
+    <div class="spacer"></div>
+    <button class="btn-add" id="open-modal-btn">＋ New task</button>
+  </div>
+
+  <div id="task-list"></div>
+</main>
+
+<!-- Create task modal -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <h2 id="modal-title">New task</h2>
+    <div class="form-group">
+      <label for="input-title">Title</label>
+      <input type="text" id="input-title" placeholder="What needs to be done?" maxlength="120" />
+      <div class="field-error" id="err-title"></div>
+    </div>
+    <div class="form-group">
+      <label for="input-desc">Description <span class="optional">(optional)</span></label>
+      <textarea id="input-desc" placeholder="Add any useful context…"></textarea>
+    </div>
+    <div class="form-group">
+      <label for="input-status">Status</label>
+      <select id="input-status">
+        <option value="to-do">To do</option>
+        <option value="in-progress">In progress</option>
+        <option value="done">Done</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="input-due">Due date &amp; time</label>
+      <input type="datetime-local" id="input-due" />
+      <div class="field-error" id="err-due"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" id="close-modal-btn">Cancel</button>
+      <button class="btn-save" id="save-task-btn">Save task</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  const API = "http://localhost:3000";
+
+  // ── State ──────────────────────────────────────────────────────
+  let tasks = [];
+  let activeFilter = "all";
+
+  // ── API helpers ────────────────────────────────────────────────
+  async function apiFetch(method, path, body = null) {
+    const options = {
+      method,
+      headers: { "Content-Type": "application/json" },
+    };
+    if (body) options.body = JSON.stringify(body);
+
+    const res = await fetch(API + path, options);
+    const data = await res.json();
+
+    if (!res.ok) throw new Error(data.error || "Something went wrong");
+    return data;
+  }
+
+  async function loadTasks() {
+    tasks = await apiFetch("GET", "/tasks");
+    renderTasks();
+  }
+
+  async function createTask(task) {
+    const created = await apiFetch("POST", "/tasks", task);
+    tasks.unshift(created);
+    renderTasks();
+    showToast("Task created");
+  }
+
+  async function updateStatus(id, status) {
+    const updated = await apiFetch("PATCH", `/tasks/${id}`, { status });
+    tasks = tasks.map((t) => (t.id === id ? updated : t));
+    renderTasks();
+    showToast("Status updated");
+  }
+
+  async function deleteTask(id) {
+    await apiFetch("DELETE", `/tasks/${id}`);
+    tasks = tasks.filter((t) => t.id !== id);
+    renderTasks();
+    showToast("Task deleted");
+  }
+
+  // ── Render ─────────────────────────────────────────────────────
+  function renderTasks() {
+    const list = document.getElementById("task-list");
+    const filtered = activeFilter === "all"
+      ? tasks
+      : tasks.filter((t) => t.status === activeFilter);
+
+    if (filtered.length === 0) {
+      list.innerHTML = `
+        <div class="empty-state">
+          <div class="icon">📋</div>
+          <p>${activeFilter === "all" ? "No tasks yet. Create your first one." : `No ${activeFilter} tasks.`}</p>
+        </div>`;
+      return;
+    }
+
+    list.innerHTML = filtered.map(taskCardHTML).join("");
+
+    list.querySelectorAll(".status-select").forEach((select) => {
+      select.addEventListener("change", (e) => {
+        updateStatus(Number(select.dataset.id), e.target.value).catch(showError);
+      });
+    });
+
+    list.querySelectorAll(".btn-delete").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (confirm("Delete this task?")) {
+          deleteTask(Number(btn.dataset.id)).catch(showError);
+        }
+      });
+    });
+  }
+
+  function taskCardHTML(task) {
+    const dueText = formatDue(task.due_date);
+    const isOverdue = isTaskOverdue(task);
+
+    return `
+      <div class="task-card" data-status="${task.status}">
+        <div class="card-header">
+          <div class="card-title">${escapeHtml(task.title)}</div>
+          <span class="status-badge ${task.status}">${formatStatus(task.status)}</span>
+        </div>
+        ${task.description ? `<div class="card-desc">${escapeHtml(task.description)}</div>` : ""}
+        <div class="card-due ${isOverdue ? "overdue" : ""}">
+          ${isOverdue ? "⚠ Overdue · " : "📅 "}${dueText}
+        </div>
+        <div class="card-actions">
+          <select class="status-select" data-id="${task.id}" aria-label="Change status">
+            <option value="to-do"       ${task.status === "to-do"        ? "selected" : ""}>To do</option>
+            <option value="in-progress" ${task.status === "in-progress"  ? "selected" : ""}>In progress</option>
+            <option value="done"        ${task.status === "done"         ? "selected" : ""}>Done</option>
+          </select>
+          <button class="btn-icon btn-delete" data-id="${task.id}" aria-label="Delete task" title="Delete">🗑</button>
+        </div>
+      </div>`;
+  }
+
+  // ── Modal ──────────────────────────────────────────────────────
+  function openModal() {
+    document.getElementById("modal-overlay").classList.add("open");
+    document.getElementById("input-title").focus();
+  }
+
+  function closeModal() {
+    document.getElementById("modal-overlay").classList.remove("open");
+    clearForm();
+  }
+
+  function clearForm() {
+    document.getElementById("input-title").value = "";
+    document.getElementById("input-desc").value = "";
+    document.getElementById("input-status").value = "to-do";
+    document.getElementById("input-due").value = "";
+    document.getElementById("err-title").textContent = "";
+    document.getElementById("err-due").textContent = "";
+  }
+
+  function validateAndSubmit() {
+    const title    = document.getElementById("input-title").value.trim();
+    const desc     = document.getElementById("input-desc").value.trim();
+    const status   = document.getElementById("input-status").value;
+    const due_date = document.getElementById("input-due").value;
+
+    let valid = true;
+
+    if (!title) {
+      document.getElementById("err-title").textContent = "Title is required";
+      valid = false;
+    } else {
+      document.getElementById("err-title").textContent = "";
+    }
+
+    if (!due_date) {
+      document.getElementById("err-due").textContent = "Due date is required";
+      valid = false;
+    } else {
+      document.getElementById("err-due").textContent = "";
+    }
+
+    if (!valid) return;
+
+    createTask({ title, description: desc || null, status, due_date })
+      .then(closeModal)
+      .catch(showError);
+  }
+
+  // ── Filters ────────────────────────────────────────────────────
+  document.querySelectorAll(".filter-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".filter-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeFilter = btn.dataset.filter;
+      renderTasks();
+    });
+  });
+
+  // ── Event listeners ────────────────────────────────────────────
+  document.getElementById("open-modal-btn").addEventListener("click", openModal);
+  document.getElementById("close-modal-btn").addEventListener("click", closeModal);
+  document.getElementById("save-task-btn").addEventListener("click", validateAndSubmit);
+
+  document.getElementById("modal-overlay").addEventListener("click", (e) => {
+    if (e.target === e.currentTarget) closeModal();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeModal();
+  });
+
+  // ── Utilities ──────────────────────────────────────────────────
+  function formatStatus(status) {
+    return { "to-do": "To do", "in-progress": "In progress", "done": "Done" }[status] || status;
+  }
+
+  function formatDue(dateStr) {
+    const date = new Date(dateStr);
+    return date.toLocaleString("en-GB", {
+      day: "numeric", month: "short", year: "numeric",
+      hour: "2-digit", minute: "2-digit",
+    });
+  }
+
+  function isTaskOverdue(task) {
+    return task.status !== "done" && new Date(task.due_date) < new Date();
+  }
+
+  function escapeHtml(str) {
+    const d = document.createElement("div");
+    d.textContent = str;
+    return d.innerHTML;
+  }
+
+  function showToast(message, isError = false) {
+    const toast = document.getElementById("toast");
+    toast.textContent = message;
+    toast.className = "show" + (isError ? " error" : "");
+    setTimeout(() => { toast.className = ""; }, 2800);
+  }
+
+  function showError(err) {
+    showToast(err.message || "Something went wrong", true);
+  }
+
+  // ── Init ───────────────────────────────────────────────────────
+  loadTasks().catch(showError);
+</script>
+</body>
+</html>

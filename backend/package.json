@@ -1,0 +1,10 @@
+{
+    "name": "task-manager-api",
+    "version": "1.0.0",
+    "description": "HMCTS Task Manager API",
+    "main": "server.js",
+    "scripts": {
+      "start": "node --experimental-sqlite server.js",
+      "test": "node --experimental-sqlite --test server.test.js"
+    }
+  }
